@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grove · Investment planner</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="pie" viewBox="0 0 24 24"><path d="M10 3a9 9 0 1 0 11 11H10Z"/><path d="M14 2v8h8a9 9 0 0 0-8-8Z"/></symbol>
+    <symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v17h18M7 14l4-5 4 3 6-8"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></symbol>
+    <symbol id="print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6Z"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L21 6l-4-4L4 15Z"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="#plan"><img src="/mark.svg" alt="" width="36" height="36">Grove</a>
+      <nav aria-label="Dashboard">
+        <a href="#plan" id="navPlan" aria-current="page"><svg><use href="#pie"/></svg>Wealthfront plan</a>
+        <a href="#market" id="navMarket"><svg><use href="#chart"/></svg>Market view</a>
+      </nav>
+      <div class="tools">
+        <button id="privacy" class="link muted"><svg><use href="#lock"/></svg>Local files</button>
+        <button id="printPage" class="icon" aria-label="Print this view" title="Print this view"><svg><use href="#print"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>This dashboard requires JavaScript for local calculations.</noscript>
+    <section id="plan">
+      <div class="intro">
+        <div><h1>Wealthfront planner</h1><p>Set aside what you need, then decide where the rest goes.</p></div>
+        <div class="actions"><span class="badge mode">Example plan</span><button id="start" class="primary">Start my plan <svg><use href="#arrow"/></svg></button></div>
+      </div>
+      <div class="layout">
+        <aside>
+          <div class="panel controls">
+            <h2>Cash &amp; goals</h2>
+            <div id="cashInputs"></div>
+            <details id="extras"><summary>Other savings &amp; debt</summary><div id="extraInputs"></div></details>
+          </div>
+          <div class="panel controls">
+            <h2>Invest the surplus</h2>
+            <p class="small">Choose how much can stay invested for more than five years. The balance stays in Cash.</p>
+            <div id="splitInputs"></div>
+            <details id="target">
+              <summary>Find a split for a stock target</summary>
+              <p class="small">Use your Wealthfront Portfolio’s current stock percentage. This estimates the combined stock share of just that portfolio and the Bond Portfolio, including existing balances. It treats the Bond Portfolio as all bonds.</p>
+              <label class="field">Stocks in managed portfolio (%)<input id="managedStock" type="number" min="0" max="100" step="1" value="70"></label>
+              <label class="field">Your combined target (%)<input id="targetStock" type="number" min="0" max="100" step="1"></label>
+              <p id="suggestion" class="small" role="status"></p>
+              <button id="useTarget" class="border full" disabled>Use this split</button>
+            </details>
+            <button class="border full" id="editAccounts"><svg><use href="#edit"/></svg>Balances &amp; other deposits</button>
+            <p class="small">Include your existing investments and direct new money to IRAs, a bond ladder or other accounts.</p>
+          </div>
+        </aside>
+        <div class="column">
+          <div id="cashSummary" class="hero" aria-live="polite"></div>
+          <div id="alerts" role="status"></div>
+          <section class="panel">
+            <div class="row"><h2>Account mix</h2>
+              <div class="toggle" id="mixToggle" role="group" aria-label="Account mix">
+                <button data-view="before" aria-pressed="false">Current</button>
+                <button data-view="after" aria-pressed="true">Planned</button>
+              </div>
+            </div>
+            <div id="mix"></div>
+            <div class="row footrow"><button class="link" id="manage"><svg><use href="#plus"/></svg>Edit accounts</button>
+              <button class="link" id="accountGuide">Account guide <span aria-hidden="true">↗</span></button>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="row"><h2>Money movements</h2><span class="muted small">USD</span></div>
+            <div id="moves"></div>
+            <a class="primary full" href="#market">Explore this plan in the market <svg><use href="#arrow"/></svg></a>
+          </section>
+        </div>
+      </div>
+      <details class="notes"><summary>How the plan works &amp; sources</summary>
+        <p>Start with Cash and new money. Reserve monthly essentials × months, less eligible emergency savings elsewhere, then add upcoming expenses and planned debt payments. Count each expense once. The model never sells existing investments or counts them as available cash.</p>
+        <p>Choose a share of the surplus. Optional deposits use this amount first. The rest follows the two-account split. Deposit amounts are scenarios. Check opening minimums, taxes, employer matches and eligibility separately. The planner does not calculate taxes, investment fees, or your ideal level of risk.</p>
+        <p>Three to six months is a common starting point. Irregular income may call for more. Consider high-interest debt and avoid depending on risky investments for money needed within five years.</p>
+        <p><a href="https://www.finra.org/investors/investing/investing-basics/financial-foundations" target="_blank" rel="noreferrer">FINRA on reserves and debt</a> · <a href="https://www.investor.gov/introduction-investing/investing-basics/save-and-invest/gauge-your-risk-tolerance" target="_blank" rel="noreferrer">Investor.gov on time horizons</a> · <a href="https://support.wealthfront.com/hc/en-us/articles/211007443-What-types-of-accounts-does-Wealthfront-currently-support" target="_blank" rel="noreferrer">Wealthfront accounts</a></p>
+      </details>
+    </section>
+    <section id="market" hidden>
+      <div class="intro">
+        <div><h1>Market view</h1><p>Compare broad markets and test the investment portion of your plan.</p></div>
+        <div class="actions"><span class="badge mode">Example plan</span><button class="border" id="reload"><svg><use href="#refresh"/></svg>Refresh data</button></div>
+      </div>
+      <div class="layout markets">
+        <div class="column">
+          <section class="panel">
+            <div class="row"><h2>Growth of $100</h2><div class="toggle" id="periods" role="group" aria-label="History length"></div></div>
+            <div id="dates" class="small"></div>
+            <div id="plot"></div>
+            <div id="legend"></div>
+            <div id="marketStatus" class="small" role="status"></div>
+          </section>
+          <section class="panel">
+            <h2>Risk &amp; return</h2>
+            <div class="scroll"><table id="returns"></table></div>
+            <form id="compare" autocomplete="off">
+              <input id="ticker" aria-label="US ticker" placeholder="US ticker, e.g. AAPL" maxlength="6" required>
+              <button class="border">Compare</button><button type="button" class="link" id="clearTicker" hidden>Remove</button>
+            </form>
+            <div id="tickerInfo" class="small" role="status"></div>
+          </section>
+          <section class="panel"><h2>What changed?</h2><div id="marketRead"></div></section>
+        </div>
+        <aside>
+          <section class="panel controls">
+            <h2>Test your deposit</h2>
+            <div id="budget"></div>
+            <p class="small">Model only your new Wealthfront Portfolio and Bond Portfolio deposits. Use your actual allocation as a guide for this simplified example.</p>
+            <div id="assumptions"></div>
+            <div id="historyResult"></div>
+            <a href="#plan" class="link">Adjust your plan <svg><use href="#arrow"/></svg></a>
+          </section>
+          <section class="panel controls">
+            <h2>Invest over time</h2>
+            <p class="small">Compare one deposit with equal monthly installments of the same two-account amount.</p>
+            <div class="toggle" id="pace" role="group" aria-label="Deposit schedule"></div>
+            <div id="schedule"></div>
+            <p class="small">Investing now gives more time in the market. Spreading purchases reduces exposure to a single entry date but may miss gains. Check deposit minimums each time.</p>
+          </section>
+        </aside>
+      </div>
+      <details class="notes"><summary>Market data, assumptions &amp; sources</summary>
+        <p>Daily US closes from Yahoo Finance via yfinance. Today’s prices are excluded before 4:30 pm Eastern. Cached for 15 minutes. A warning marks prices more than four calendar days old. Quotes can be delayed, revised or incomplete.</p>
+        <p>Growth and cumulative returns use the provider’s adjusted close, starting on the last trading day on or before the calendar anniversary. Volatility is the sample standard deviation of daily returns × √252. Drawdown is the worst fall from a prior peak in the displayed period. Figures omit your taxes, trading costs and advisory fees.</p>
+        <p>VTI represents US stocks, VXUS international stocks, BND US investment-grade bonds and SGOV short Treasury bills. SGOV is an ETF with price risk. Its return is different from a bank APY. These are market examples and do not reproduce Wealthfront holdings.</p>
+        <p><a href="https://investor.vanguard.com/investment-products/list/all" target="_blank" rel="noreferrer">Vanguard funds</a> · <a href="https://www.ishares.com/us/products/314116/sgov" target="_blank" rel="noreferrer">iShares SGOV</a> · <a href="https://www.finra.org/investors/insights/dollar-cost-averaging" target="_blank" rel="noreferrer">FINRA on investing over time</a> · <a href="https://www.investor.gov/introduction-investing/getting-started/asset-allocation" target="_blank" rel="noreferrer">Investor.gov on diversification</a></p>
+      </details>
+    </section>
+    <footer>Independent planning tool for personal use. No Wealthfront affiliation, account access or trading. Historical performance cannot predict future results.</footer>
+  </main>
+  <dialog id="editor">
+    <div class="row"><h2>Balances &amp; deposits</h2><button class="icon close" aria-label="Cancel changes">×</button></div>
+    <p>Enter current balances once, including any rollover in its destination IRA. Cash is on the main page. Only include funds you manage. Keep separate plans for different owners.</p>
+    <div id="accountFields"></div>
+    <div id="room"></div>
+    <p class="small">Enter only verified remaining regular IRA room across all providers after prior contributions. Check Roth income rules and SEP eligibility separately. <a target="_blank" rel="noreferrer" href="https://www.irs.gov/retirement-plans/plan-participant-employee/retirement-topics-ira-contribution-limits">IRS rules ↗</a></p>
+    <div class="dialogFoot"><div id="preview" role="status" class="small"></div><button id="apply" class="primary">Apply changes</button></div>
+  </dialog>
+  <dialog id="guide">
+    <div class="row"><h2>Account guide</h2><button class="icon close" aria-label="Close account guide">×</button></div>
+    <p>Account type and investment mix are different decisions. Check what each account owns before combining them.</p>
+    <div id="accountNotes"></div>
+    <p>Compare the <a href="https://support.wealthfront.com/hc/en-us/articles/23265024478484-Wealthfront-s-Bond-Ladders" target="_blank" rel="noreferrer">Treasury ladder</a> with the <a href="https://support.wealthfront.com/hc/en-us/articles/14756022051988-Wealthfront-s-Bond-Portfolios" target="_blank" rel="noreferrer">bond ETF portfolio</a>. Verify <a href="https://support.wealthfront.com/hc/en-us/articles/209335586-Custodial-accounts" target="_blank" rel="noreferrer">custodial ownership</a> before gifting funds.</p>
+    <p>Check <a href="https://support.wealthfront.com/hc/en-us/articles/211007443-What-types-of-accounts-does-Wealthfront-currently-support" target="_blank" rel="noreferrer">account availability</a>, <a href="https://support.wealthfront.com/hc/en-us/articles/13992378758676-Understanding-Wealthfront-fees" target="_blank" rel="noreferrer">current fees</a> and <a href="https://support.wealthfront.com/hc/en-us/articles/211003843-How-do-I-fund-my-account" target="_blank" rel="noreferrer">funding rules</a> with Wealthfront before acting.</p>
+  </dialog>
+  <dialog id="privacyInfo">
+    <div class="row"><h2>Local plan files</h2><button class="icon close" aria-label="Close privacy notice">×</button></div>
+    <p>Balances and goals stay in this tab’s memory. Reload to clear your entries. You can save a plan to use next time. The file contains unencrypted balances and goals. Keep it private and out of version control.</p>
+    <div class="fileButtons">
+      <button class="primary" id="save">Save plan file</button>
+      <button class="border" id="load">Open plan file</button>
+      <input type="file" id="file" accept="application/json,.json" hidden>
+    </div>
+    <p id="fileStatus" class="small" role="status"></p>
+    <p>Opening Market view sends only market symbols through the local server to Yahoo Finance. No logins or bank connections are used.</p>
+  </dialog>
+</body>
+</html>
