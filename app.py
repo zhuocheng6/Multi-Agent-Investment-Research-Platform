@@ -8,7 +8,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
-from research.market import MarketError, get_market, validate_symbol
+if __package__:
+    from .research.market import MarketError, get_market, validate_symbol
+else:  # python app.py from a checkout
+    from research.market import MarketError, get_market, validate_symbol
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = {
@@ -16,6 +19,7 @@ ASSETS = {
     "/style.css": ("style.css", "text/css"),
     "/app.mjs": ("app.mjs", "text/javascript"),
     "/plan.mjs": ("plan.mjs", "text/javascript"),
+    "/presets.mjs": ("presets.mjs", "text/javascript"),
     "/market.mjs": ("market.mjs", "text/javascript"),
     "/chart.mjs": ("chart.mjs", "text/javascript"),
     "/mark.svg": ("mark.svg", "image/svg+xml"),
@@ -78,16 +82,20 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(200, result)
 
 
-def run():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8891)
+def run(argv=None):
+    parser = argparse.ArgumentParser(description="Run the Grove planner on this computer.")
+    parser.add_argument("--port", type=int, default=8891, help="Local port (default 8891, 0 for automatic)")
     parser.add_argument("--open", action="store_true", help="Open your default browser")
-    args = parser.parse_args()
-    try:
-        import yfinance as yf
-        yf.set_tz_cache_location(str(ROOT / ".cache" / "yf"))
-    except ImportError:
-        print("Market data is offline. Install requirements.txt to enable it.")
+    args = parser.parse_args(argv)
+    if not 0 <= args.port <= 65535:
+        parser.error("--port must be between 0 and 65535")
+    # Installed copies use yfinance's per-user cache, outside site-packages.
+    if not __package__:
+        try:
+            import yfinance as yf
+            yf.set_tz_cache_location(str(ROOT / ".cache" / "yf"))
+        except ImportError:
+            print("Market data is offline. Install requirements.txt to enable it.")
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     except OSError as exc:
@@ -97,7 +105,7 @@ def run():
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     with server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        print(f"Dashboard running at {url}   •   Press Control-C to stop.", flush=True)
+        print(f"Dashboard running at {url}   Press Control-C to stop.", flush=True)
         if args.open:
             webbrowser.open(url)
         try:

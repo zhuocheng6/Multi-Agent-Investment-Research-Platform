@@ -218,3 +218,22 @@ dialog::backdrop{background:#102a2666;backdrop-filter:blur(3px)}
   #alerts{order:0}
   #plan .notes{margin-top:0}
 }
+.setupBar h2{margin-bottom:0}
+.setupBar select,.name{
+  font:inherit;font-size:14px;color:var(--ink);border:1px solid #dbe2dc;
+  border-radius:9px;padding:8px 10px;background:#fcfdfb;min-width:0;width:100%
+}
+.setupBar select{font-size:13px;width:auto;max-width:52%;color:var(--green);background:var(--soft);cursor:pointer}
+#cashLabel{width:48%}
+#accountFields{margin-bottom:0}
+#additional{margin-bottom:12px}
+.extra{position:relative}
+.extra .name{width:calc(100% - 25px);margin-left:25px}
+.remove{position:absolute;left:0;color:#8d4539;font-size:19px;width:22px;height:32px}
+#add:disabled{opacity:.5;cursor:default}
+#modelSource{margin-bottom:14px}
+#modelHelp,#schedule,.legendRow span,.field,.small,dialog p{overflow-wrap:anywhere}
+@media(max-width:700px){
+  .name{font-size:14px;padding:8px 5px}
+  .setupBar select{font-size:12px;padding:8px 4px}
+}

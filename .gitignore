@@ -8,3 +8,6 @@ __pycache__/
 *.csv
 *.log
 *.local.json
+build/
+dist/
+*.egg-info/

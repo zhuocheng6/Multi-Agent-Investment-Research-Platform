@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grove-planner"
+version = "0.1.0"
+description = "Local investment planning dashboard with historical market comparisons"
+readme = "README.md"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[project.urls]
+Repository = "https://github.com/zhuocheng6/Multi-Agent-Investment-Research-Platform"
+Issues = "https://github.com/zhuocheng6/Multi-Agent-Investment-Research-Platform/issues"
+
+[project.scripts]
+grove-planner = "grove_planner.app:run"
+
+[tool.setuptools]
+# Keep the checkout runnable directly while isolating installed modules and assets.
+packages = ["grove_planner", "grove_planner.research"]
+package-dir = { grove_planner = "." }
+include-package-data = false
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.package-data]
+grove_planner = [
+    "web/index.html",
+    "web/style.css",
+    "web/mark.svg",
+    "web/app.mjs",
+    "web/chart.mjs",
+    "web/market.mjs",
+    "web/plan.mjs",
+    "web/presets.mjs",
+]

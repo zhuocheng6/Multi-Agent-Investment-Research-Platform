@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {accounts, blank, cents, example, exposure, installments, plan, replay, suggestSplit} from "../web/plan.mjs";
+import {cents, exposure, installments, plan as calculatePlan, replay, suggestSplit} from "../web/plan.mjs";
+import {accountsFor, blankFor, legacySetup, scenarioFor} from "../web/presets.mjs";
+
+const accounts=accountsFor(legacySetup), blank=blankFor(legacySetup);
+const example=scenarioFor("wealthfront",true).fields;
+const plan=fields=>calculatePlan(fields,legacySetup);
 
 const calculate = fields => plan({...blank, ...fields});
 const funded = {cash:"10000", expenses:"1000", months:"2", investPct:"100"};
@@ -204,7 +209,7 @@ test("even a one-fund replay needs ordered dates, matching endpoints and a $100 
 
 test("saved plan files round trip and refuse invalid, missing or unexpected fields",async()=>{
   const {readPlanFile}=await import("../web/plan.mjs");
-  const saved={example:true,fields:example};
+  const saved={example:true,fields:example,setup:legacySetup};
   const save=fields=>JSON.stringify({version:1,example:true,fields});
   assert.deepEqual(readPlanFile(save(example)),saved);
   for (const fields of [{},{...blank,cash:"-50"},{...blank,other:"x"},{...example,cash:[]},{...blank,expenses:null}])

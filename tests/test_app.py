@@ -1,14 +1,47 @@
 """Exercise the request handler with in-memory HTTP messages and no network."""
 
 from http.client import HTTPResponse
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
+import sys
+import tomllib
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import app
+
+
+class LauncherTests(unittest.TestCase):
+    def test_distribution_includes_the_served_assets(self):
+        config = tomllib.loads((app.ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        packages = config["tool"]["setuptools"]["package-data"]
+        served = {f"web/{filename}" for filename, _ in app.ASSETS.values()}
+        self.assertEqual(set(packages["grove_planner"]), served)
+
+    def test_installed_cli_opens_the_bound_port_and_uses_the_user_cache(self):
+        provider = Mock()
+        self.enterContext(patch.dict(sys.modules, {"yfinance": provider}))
+        self.enterContext(patch.object(app, "__package__", "grove_planner"))
+        self.enterContext(patch("sys.stdout", new=StringIO()))
+        server = self.enterContext(patch.object(app, "ThreadingHTTPServer"))
+        browser = self.enterContext(patch.object(app.webbrowser, "open"))
+        server.return_value.server_port = 54321
+        app.run(["--port", "0", "--open"])
+        server.assert_called_once_with(("127.0.0.1", 0), app.Handler)
+        browser.assert_called_once_with("http://127.0.0.1:54321/")
+        server.return_value.serve_forever.assert_called_once()
+        provider.set_tz_cache_location.assert_not_called()
+
+    def test_invalid_port_is_rejected_before_startup(self):
+        server = self.enterContext(patch.object(app, "ThreadingHTTPServer"))
+        self.enterContext(patch("sys.stderr", new=StringIO()))
+        for port in ("-1", "65536", "oops"):
+            with self.subTest(port=port), self.assertRaises(SystemExit) as error:
+                app.run(["--port", port])
+            self.assertEqual(error.exception.code, 2)
+        server.assert_not_called()
 
 
 class DashboardTests(unittest.TestCase):
@@ -32,15 +65,19 @@ class DashboardTests(unittest.TestCase):
         return response, body
 
     def test_assets_are_served_with_their_declared_media_types(self):
-        with patch.object(Path, "read_bytes", autospec=True, return_value=b"asset") as read:
-            for path, (filename, media) in app.ASSETS.items():
-                with self.subTest(path=path):
-                    response, body = self.get(path)
-                    read.assert_called_with(app.ROOT / "web" / filename)
-                    self.assertEqual(response.status, 200)
-                    self.assertEqual(response.headers.get_content_type(), media)
-                    self.assertEqual(body, b"asset")
+        for path, (filename, media) in app.ASSETS.items():
+            with self.subTest(path=path):
+                response, body = self.get(path)
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers.get_content_type(), media)
+                self.assertEqual(body, (app.ROOT / "web" / filename).read_bytes())
         self.provider.assert_not_called()
+
+    def test_missing_asset_returns_an_error_without_local_paths(self):
+        with patch.object(Path, "read_bytes", side_effect=FileNotFoundError("private")):
+            response, body = self.get("/")
+        self.assertEqual(response.status, 404)
+        self.assertNotIn(b"private", body)
 
     def test_unknown_paths_and_private_plan_data_have_no_route(self):
         for path in ("/api/plan", "/api/holdings", "/api/balances", "/app.py", "/unknown"):

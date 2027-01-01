@@ -1,5 +1,5 @@
 import {renderChart} from "./chart.mjs";
-import {exposure, installments, replay} from "./plan.mjs";
+import {cents, exposure, installments, replay} from "./plan.mjs";
 
 const $ = id=>document.getElementById(id);
 const pct = n=>n==null ? "—" : (n*100).toFixed(2)+"%";
@@ -13,7 +13,7 @@ const symbols = Object.keys(assets);
 const custom = ["Comparison","#bc4c68"];
 const asset = s=>Object.hasOwn(assets,s) ? assets[s] : custom;
 const data=new Map(), problems=new Map(), pending=new Set(), hidden=new Set();
-let current, period="1Y", compare="", pace=1, last=0, example=true;
+let current, period="1Y", compare="", pace=1, last=0, example=true, hypothetical=false;
 const displayed=()=>compare ? [...symbols,compare] : symbols;
 const part=s=>data.get(s)?.periods[period];
 
@@ -21,6 +21,7 @@ function buttons(id,choices,active,choose) {
   $(id).replaceChildren();
   for (const [key,label] of choices) {
     const button=document.createElement("button");
+    button.type="button";
     button.textContent=label;
     button.setAttribute("aria-pressed",key===active);
     button.onclick=()=>{
@@ -31,7 +32,40 @@ function buttons(id,choices,active,choose) {
   }
 }
 buttons("periods",["1M","3M","1Y","3Y"].map(k=>[k,k]),period,k=>{period=k; draw();});
-buttons("pace",[[1,"Now"],[3,"3 mo"],[6,"6 mo"],[12,"12 mo"]],pace,k=>{pace=k; scenario();});
+
+$("modelSource").innerHTML=`
+  <div id="sourceChoice" class="toggle" role="group" aria-label="Deposit source"></div>
+  <label id="amountField" class="field" for="customAmount" hidden>Amount (USD)
+    <span class="currency"><input id="customAmount" inputmode="decimal" autocomplete="off"
+      maxlength="16" placeholder="0" aria-describedby="modelHelp"></span>
+  </label>`;
+$("customAmount").oninput=scenario;
+$("budget").setAttribute("role","status");
+
+function resetPace() {
+  pace=1;
+  buttons("pace",[[1,"Now"],[3,"3 mo"],[6,"6 mo"],[12,"12 mo"]],pace,k=>{pace=k; scenario();});
+}
+
+function useSource(isCustom) {
+  if (hypothetical===isCustom) return;
+  hypothetical=isCustom;
+  resetPace();
+  scenario();
+  if (isCustom) $("customAmount").focus();
+}
+
+export function resetMarketScenario() {
+  current=null;
+  hypothetical=false;
+  $("customAmount").value="";
+  $("customAmount").removeAttribute("aria-invalid");
+  $("customStocks").value=70;
+  $("customUS").value=60;
+  buttons("sourceChoice",[[false,"My plan"],[true,"Custom amount"]],false,useSource);
+  resetPace();
+  scenario();
+}
 
 function assumption(key,label,initial) {
   const wrapper=document.createElement("div");
@@ -41,41 +75,71 @@ function assumption(key,label,initial) {
   $("assumptions").append(wrapper);
   $(key).oninput=()=>scenario();
 }
-assumption("stockWeight","Stocks in managed portfolio",70);
+assumption("stockWeight","Stocks in core portfolio",70);
 assumption("usWeight","US share of stocks",60);
+assumption("customStocks","Stock share of amount",70);
+assumption("customUS","US share of stocks",60);
+
+function customDeposit() {
+  const input=$("customAmount"), raw=input.value.trim();
+  let amount=0;
+  try {
+    const grouped=/^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(raw);
+    amount=cents(grouped?raw.replaceAll(",",""):raw);
+  } catch { /* An incomplete amount keeps the model empty. */ }
+  input.setAttribute("aria-invalid",raw!=="" && !amount);
+  return {flexible:amount,deposits:{managed:amount,bonds:0}};
+}
 
 function scenario() {
-  const valid=current && !current.errors.length && current.flexible>0;
+  const p=hypothetical ? customDeposit() : current;
+  const valid=!!p && !p.errors?.length && p.flexible>0;
+  $("amountField").hidden=!hypothetical;
+  $("customAmount").disabled=!hypothetical;
   $("assumptions").hidden=!valid;
   $("pace").hidden=!valid;
+  const accountLabel=id=>current.rows.find(row=>row.id===id).label;
+  $("modelHelp").textContent=hypothetical
+    ? "This hypothetical amount is separate from your plan. The remainder after stocks goes to bonds."
+    : valid ? "Only new deposits to "+accountLabel("managed")+" and "+accountLabel("bonds")+" are modeled. The second account is treated as all bonds."
+    : "Use Custom amount to explore any USD deposit independently of the plan.";
   if (!valid) {
-    $("budget").textContent=current?.gap ? "Your cash target is short by "+usd(current.gap)+"."
-      : "Choose a positive two-account deposit in your plan to model it here.";
+    $("budget").textContent=hypothetical ? "Enter a positive USD amount with up to two decimal places."
+      : p?.gap ? "Your cash target is short by "+usd(p.gap)+"."
+      : "Set a positive core or bond deposit in your plan to model it here.";
     $("historyResult").replaceChildren(); $("schedule").replaceChildren();
     return;
   }
-  const keys=["stockWeight","usWeight"];
+  const keys=hypothetical ? ["customStocks","customUS"] : ["stockWeight","usWeight"];
+  for (const id of ["stockWeight","usWeight","customStocks","customUS"]) {
+    $(id).closest(".slider").hidden=!keys.includes(id);
+  }
   for (const id of keys) {
     $(id+"Out").textContent=$(id).value+"%";
     $(id).style.setProperty("--progress",$(id).value+"%");
   }
-  const p=current, allocation=exposure(p,...keys.map(id=>Number($(id).value)));
+  const allocation=exposure(p,...keys.map(id=>Number($(id).value)));
   const replayed=replay(allocation,Object.fromEntries(data),period);
-  $("budget").innerHTML=`<strong class="amount">${usd(p.flexible)}</strong><span class="small">${example?"Example amount":"Planned amount"} · adjustable assumptions</span>`;
+  const source=hypothetical?"Hypothetical amount":example?"Example amount":"Planned amount";
+  $("budget").innerHTML=`<strong class="amount">${usd(p.flexible)}</strong><span class="small">${source} · adjustable assumptions</span>`;
   const breakdown=Object.entries(allocation).map(([s,amount])=>`<div class="mini"><span>${asset(s)[0]} · ${s}</span><b>${usd(amount)}</b></div>`).join("");
   $("historyResult").innerHTML=breakdown+(replayed?
     `<div class="result"><b>Historical replay · ${period}</b>
       <p>Invested at the start, this mix would have ${replayed.change<0?"lost":"gained"} <b>${usd(Math.abs(replayed.change))}</b> by ${date(replayed.end)}. Its worst decline from a peak was <b>${pct(Math.abs(replayed.drawdown))}</b>.</p>
       <small>Buy and hold from ${date(replayed.start)}. No rebalancing. This illustration simplifies all holdings to three ETFs.</small></div>`
     : '<p class="small">Replay needs complete, matching, recent history for the selected mix.</p>');
-  const byAccount=[["managed","Wealthfront Portfolio"],["bonds","Bond Portfolio"]]
-    .filter(([id])=>p.deposits[id]).map(([id,label])=>[label,installments(p.deposits[id],pace)]);
-  $("schedule").innerHTML=byAccount.map(([label,parts])=>{
+  const schedule=hypothetical ? [["Hypothetical deposit",p.flexible]] :
+    ["managed","bonds"].filter(id=>p.deposits[id]).map(id=>[accountLabel(id),p.deposits[id]]);
+  $("schedule").replaceChildren(...schedule.map(([label,amount])=>{
+    const parts=installments(amount,pace);
     const extra=parts.filter(value=>value>parts.at(-1)).length;
     const summary=extra ? extra+" × "+usd(parts[0])+", then "+(pace-extra)+" × "+usd(parts.at(-1)) :
       (pace>1?pace+" × ":"")+usd(parts[0]);
-    return `<p>${label}<br><b>${summary}</b></p>`;
-  }).join("");
+    const row=document.createElement("p"), value=document.createElement("b");
+    value.textContent=summary;
+    row.append(label,document.createElement("br"),value);
+    return row;
+  }));
 }
 
 function readout() {
@@ -167,6 +231,7 @@ $("clearTicker").onclick=()=>{
   compare=""; $("ticker").value=""; $("tickerInfo").textContent=""; draw();
 };
 export function openMarket(p,demo) {
+  if (current!==p || example!==demo || !$("sourceChoice").children.length) resetMarketScenario();
   current=p; example=demo;
   if(Date.now()-last>900000) refreshAll(false);
   else draw();

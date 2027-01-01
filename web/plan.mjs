@@ -1,27 +1,7 @@
 // All money in the model is integer US cents. Only the form uses dollar strings.
-export const accounts = [
-  {id:"cash", label:"Cash Account", color:"#106958", note:"Liquid reserve and any money left unassigned. The APY can change."},
-  {id:"managed", label:"Wealthfront Portfolio", color:"#66b9a4", note:"Taxable automated investing. Its own stock and bond mix depends on your settings."},
-  {id:"bonds", label:"Bond Portfolio", color:"#e2ac54", note:"A portfolio of bond ETFs. Prices can fall, unlike a fixed amount of spending cash."},
-  {id:"ladder", label:"Bond Ladder", color:"#8d83ce", note:"Staggered US Treasuries. Match maturities to your goals. Selling early can mean a loss."},
-  {id:"brokerage", label:"Brokerage / Stock Investing", color:"#5281b6", note:"Self-directed holdings. Check for overlap with your managed portfolio."},
-  {id:"sp", label:"S&P 500 Direct", color:"#c07657", note:"Large US companies. Check overlap with other US stock funds."},
-  {id:"nasdaq", label:"Nasdaq-100 Direct", color:"#bc8ab1", note:"A narrower stock index. Check concentration and overlap."},
-  {id:"roth", label:"Roth IRA", color:"#91ad53", note:"Income rules apply. Count contributions across providers."},
-  {id:"traditional", label:"Traditional IRA", color:"#697ea1", note:"Shares the regular IRA limit with Roth. Deductibility varies."},
-  {id:"sep", label:"SEP IRA", color:"#47949d", note:"Only enter eligible employer contributions under your SEP plan."},
-  {id:"college", label:"529 College Savings", color:"#cf8282", note:"Education savings. Review your state’s plan and qualified expenses."},
-  {id:"custodial", label:"Custodial account", color:"#91826c", note:"Assets belong to the child. Include only funds meant for them."},
-];
-export const optional = accounts.slice(3);
-export const amounts = ["cash","newMoney","expenses","outside","upcoming","debt","iraRoom",
-  ...accounts.slice(1).map(a=>a.id), ...optional.map(a=>"add_"+a.id)];
+import {accountsFor, amountKeys, blankFor, defaultSetup, legacySetup, presets} from "./presets.mjs";
+
 export const limits = {months:[1,24], investPct:[0,100], managedPct:[0,100]};
-export const blank = Object.fromEntries([
-  ...amounts.map(id=>[id,"0"]), ["months","6"], ["investPct","0"], ["managedPct","100"]
-]);
-export const example = {...blank, cash:"32000",newMoney:"18000",expenses:"3000",upcoming:"7000",
-  investPct:"100",managedPct:"75",managed:"10000",bonds:"2000",roth:"8000",add_roth:"5000",iraRoom:"5000"};
 
 export function cents(value) {
   const s = String(value).trim();
@@ -30,7 +10,11 @@ export function cents(value) {
   return Number(whole)*100 + Number(fraction.padEnd(2,"0"));
 }
 
-export function plan(fields) {
+export function plan(fields, setup=defaultSetup) {
+  const accounts = accountsFor(setup);
+  const preset = presets[setup.preset];
+  const optional = accounts.slice(3);
+  const amounts = amountKeys(accounts);
   const v = {};
   for (const key of amounts) v[key] = cents(fields[key]);
   for (const [key,[low,high]] of Object.entries(limits)) {
@@ -51,7 +35,7 @@ export function plan(fields) {
   const errors = [];
   if (!v.expenses) errors.push("Enter monthly essentials to calculate a reserve before allocating money.");
   if (earmarked > budget) errors.push("Optional deposits exceed your investment budget. Reduce them or review the share of surplus to invest.");
-  if (v.add_roth + v.add_traditional > v.iraRoom)
+  if ("iraRoom" in v && v.add_roth + v.add_traditional > v.iraRoom)
     errors.push("Roth and traditional IRA deposits exceed the combined room you entered. Check your eligibility and remaining room.");
   const spending = errors.length ? 0 : budget;
   const flexible = Math.max(0, spending - earmarked);
@@ -62,9 +46,7 @@ export function plan(fields) {
   const total = rows.reduce((sum, r)=>sum+r.after,0);
   for (const r of rows) {
     if (r.change<=0) continue;
-    const opening = {sp:5000,nasdaq:5000,managed:500,bonds:500,ladder:500,college:500};
-    const extra = {managed:100,bonds:100,ladder:100};
-    const min = (r.before ? extra : opening)[r.id];
+    const min = (r.before ? preset.additional : preset.opening)?.[r.id];
     if (min && r.change < min*100)
       warnings.push(r.label+" may need at least $"+min.toLocaleString("en-US")+
         (r.before ? " for an additional deposit." : " to open. Consider keeping this amount in cash until then."));
@@ -76,7 +58,7 @@ export function plan(fields) {
     spending, total, rows, deposits, warnings, errors, v};
 }
 
-// Target stock exposure across just the two taxable portfolios, without selling.
+// Target stock exposure across the two flexible portfolios, without selling.
 export function suggestSplit(p, managedStocks, targetStocks) {
   if (!Array.isArray(p?.errors) || p.errors.length || !p.v ||
       ![managedStocks, targetStocks].every(n=>Number.isInteger(n) && n>=0 && n<=100) ||
@@ -148,15 +130,30 @@ export function replay(allocation, data, period) {
 }
 
 
-// Load only form values. Reject nested objects or additional fields in saved files.
+// The original format predated account presets and always meant Wealthfront.
 export function readPlanFile(text) {
   const data=JSON.parse(text);
+  const setup=data?.version===1 ? legacySetup : data?.setup;
   const fields=data?.fields;
-  const keys=Object.keys(blank);
-  if (data?.version!==1 || typeof data.example!=="boolean" || !fields ||
-      Object.keys(fields).length!==keys.length || keys.some(k=>typeof fields[k]!=="string")) {
+  if (![1,2].includes(data?.version) || typeof data.example!=="boolean" ||
+      !setup || !fields || Array.isArray(fields) || typeof fields!=="object")
     throw new Error("Invalid plan file.");
-  }
-  plan(fields);
-  return {example:data.example, fields};
+  const supportedKeys=data.version===1 ? ["version","example","fields"] : ["version","example","fields","setup"];
+  if (Object.keys(data).some(key=>!supportedKeys.includes(key)) ||
+      Object.keys(setup).some(key=>!["preset","labels","extra"].includes(key)))
+    throw new Error("Unexpected plan settings.");
+  const keys=Object.keys(blankFor(setup));
+  if (Object.keys(fields).length!==keys.length ||
+      keys.some(k=>!Object.hasOwn(fields,k) || typeof fields[k]!=="string" || fields[k].length>16))
+    throw new Error("The saved fields do not match the account setup.");
+  plan(fields,setup);
+  return {example:data.example,fields,setup:{
+    preset:setup.preset, labels:{...setup.labels}, extra:[...setup.extra]
+  }};
+}
+
+export function writePlanFile(fields, setup, example) {
+  const text=JSON.stringify({version:2, example, setup, fields},null,2);
+  readPlanFile(text);
+  return text;
 }
