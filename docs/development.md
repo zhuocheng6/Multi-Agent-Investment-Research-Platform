@@ -34,7 +34,7 @@ When adding static assets, update both the server allowlist and the Python packa
 
 ## Build and release
 
-Use a clean Python 3.13 virtual environment on each target OS. Run `python -m pip install -r requirements-desktop.txt`, then `python tools/build_desktop.py`. PyInstaller bundles the launcher, dependencies, license notices and web assets. The builder runs the frozen program offline against a temporary local server before archiving it in `release-files/`. Only the desktop launcher enables the same-origin **Quit Grove** request. Closing a browser tab alone leaves the server running.
+CI builds on macOS 15 (Apple silicon), Windows x64 and Linux x64. Use a clean Python 3.13 virtual environment on each target OS. Run `python -m pip install -r requirements-desktop.txt`, then `python tools/build_desktop.py`. PyInstaller bundles the launcher, dependencies, license notices and web assets. The builder runs the frozen program offline against a temporary local server before archiving it in `release-files/`. Only the desktop launcher enables the same-origin **Quit Grove** request. Closing a browser tab alone leaves the server running.
 
 Build the wheel with `python -m pip wheel . --no-deps --wheel-dir release-files`. Test Compose with `docker compose up --build --wait` and `docker compose down`. The container binds internally on all interfaces. Keep the host mapping on 127.0.0.1 and do not connect untrusted containers to its network.
 

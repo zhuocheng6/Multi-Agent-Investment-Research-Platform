@@ -22,7 +22,7 @@ Open the [v1.0.0 release](https://github.com/zhuocheng6/Multi-Agent-Investment-R
 
 | Platform | Example archive | Launch |
 | --- | --- | --- |
-| macOS, Apple silicon | `Grove-1.0.0-Darwin-arm64.zip` | `Grove.app` |
+| macOS, Apple silicon (built on macOS 15) | `Grove-1.0.0-Darwin-arm64.zip` | `Grove.app` |
 | Windows, x64 | `Grove-1.0.0-Windows-x86_64.zip` | `Grove\Grove.exe` |
 | Linux, x86-64 | `Grove-1.0.0-Linux-x86_64.tar.gz` | `./Grove/Grove` |
 
