@@ -124,3 +124,44 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(response.status, 502)
         self.assertIn("error", json.loads(body))
         self.assertNotIn(b"private", body)
+
+    def test_international_market_query(self):
+        self.assertEqual(self.get("/api/market?symbol=vod.l&currency=GBP&refresh=1")[0].status, 200)
+        self.provider.assert_called_once_with("VOD.L", benchmark="VTI", currency="GBP", refresh=True)
+        for currency in ("", "GBP&currency=JPY", "xyz", "CNY"):
+            self.assertEqual(self.get("/api/market?symbol=A&currency=" + currency)[0].status, 400)
+        self.provider.assert_called_once()
+
+    def test_demo_report_and_live_query_are_separate(self):
+        status, data = self.get("/api/research?demo=1")
+        self.assertEqual(status.status, 200)
+        self.assertTrue(json.loads(data)["demo"])
+        self.assertEqual(len(json.loads(data)["sections"]), 5)
+        with patch.object(app, "research_report", return_value={"demo": False}) as report:
+            for query in ("", "demo=0", "symbol=IBM&demo=1", "symbol=IBM&amount=10", "symbol=a&symbol=b"):
+                self.assertEqual(self.get("/api/research?" + query)[0].status, 400)
+            self.assertEqual(self.get("/api/research?symbol=IBM", site="cross-site")[0].status, 403)
+            report.assert_not_called()
+            self.assertEqual(self.get("/api/research?symbol=ibm")[0].status, 200)
+            report.assert_called_once_with("IBM", False)
+            report.side_effect = RuntimeError("private")
+            status, data = self.get("/api/research?symbol=IBM")
+            self.assertEqual(status.status, 502)
+            self.assertNotIn(b"private", data)
+
+    def test_desktop_quit_needs_local_origin_and_custom_header(self):
+        for desktop, origin, value, allowed in (
+            (False, "http://127.0.0.1:8765", "quit", False),
+            (True, "https://example.org", "quit", False),
+            (True, "http://127.0.0.1:8765", "", False),
+            (True, "http://127.0.0.1:8765", "quit", True),
+        ):
+            request = ("POST /api/quit HTTP/1.1\r\nHost: 127.0.0.1:8765\r\n"
+                       f"Origin: {origin}\r\nX-Grove-Desktop: {value}\r\n\r\n")
+            out = BytesIO()
+            socket = SimpleNamespace(makefile=lambda *_: BytesIO(request.encode()), sendall=out.write)
+            server = SimpleNamespace(server_port=8765, desktop=desktop, shutdown=Mock())
+            with patch.object(app, "Thread") as thread:
+                app.Handler(socket, ("127.0.0.1", 12345), server)
+                self.assertIn(b"200 OK" if allowed else b"403 Forbidden", out.getvalue())
+                self.assertEqual(thread.return_value.start.called, allowed)

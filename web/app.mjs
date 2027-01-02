@@ -1,9 +1,9 @@
 import {plan, cents, suggestSplit, readPlanFile, writePlanFile} from "./plan.mjs";
-import {accountsFor, presets, scenarioFor, maxExtras} from "./presets.mjs";
+import {accountsFor, presets, scenarioFor, maxExtras, currencies} from "./presets.mjs";
 import {openMarket, resetMarketScenario} from "./market.mjs";
 
 const $ = id=>document.getElementById(id);
-const money = n=>(n/100).toLocaleString("en-US", {style:"currency", currency:"USD", minimumFractionDigits:n%100?2:0});
+const money = n=>(n/100).toLocaleString("en-US", {style:"currency", currency:setup.currency||"USD", maximumFractionDigits:2, minimumFractionDigits:n%100?2:0});
 const signed = n=>n>0 ? "+"+money(n) : n===0 ? "—" : money(n);
 const mark = color=>`<i class="dot" style="background:${color}"></i>`;
 const input = (key, label)=>`<span class="currency"><input id="${key}" aria-label="${label}" inputmode="decimal" maxlength="16" autocomplete="off" placeholder="0"></span>`;
@@ -26,6 +26,12 @@ const mainInputs = [...document.querySelectorAll("#cashInputs input, #extraInput
 function reflectSetup() {
   accounts=accountsFor(setup);
   $("preset").value=setup.preset;
+  const currency=setup.currency||"USD";
+  $("currency").value=currency;
+  $("currency").disabled=setup.preset!=="general";
+  $("units").textContent=currency;
+  const symbol=new Intl.NumberFormat("en-US",{style:"currency",currency}).formatToParts(1).find(p=>p.type==="currency").value;
+  document.documentElement.style.setProperty("--unit",JSON.stringify(symbol));
   $("cash").setAttribute("aria-label",accounts[0].label);
   $("cash").closest("label").firstChild.textContent=accounts[0].label;
   $("targetHelp").textContent="Use the stock percentage in "+accounts[1].label+
@@ -161,6 +167,7 @@ function reset(saved=null) {
   resetMarketScenario();
   const source=saved || scenarioFor($("preset").value, demo);
   setup=source.setup;
+  if (!saved && setup.preset==="general" && $("currency").value!=="USD") setup.currency=$("currency").value;
   values={...source.fields};
   dirty=!!saved;
   reflectSetup();
@@ -176,6 +183,14 @@ function reset(saved=null) {
   $("mixToggle").querySelector('[data-view="after"]').click();
   render();
 }
+for (const code of currencies) $("currency").add(new Option(code,code));
+$("currency").onchange=()=>{
+  if ((dirty || !demo) && !confirm("Currency changes start a new plan. Save your existing numbers before changing. Continue?")) {
+    $("currency").value=setup.currency||"USD";
+    return;
+  }
+  reset();
+};
 $("preset").onchange=()=>{
   if ((dirty || !demo) && !confirm("Changing account templates clears the current plan. Continue?")) {
     $("preset").value=setup.preset;
@@ -197,7 +212,7 @@ $("mixToggle").onclick=e=>{
 // Keep edits inside the dialog until Apply. Reindex extra rows in DOM order
 // so cancelling or removing a row cannot move its dollars to another account.
 function preview() {
-  const nextSetup={preset:setup.preset,labels:{cash:$("cashLabel").value},extra:[]};
+  const nextSetup={...setup,labels:{cash:$("cashLabel").value},extra:[]};
   for (const id of ["managed","bonds"]) nextSetup.labels[id]=$(id+"Label").value;
   const next={...values};
   for (const key of Object.keys(next)) if (/^(add_)?extra\d+$/.test(key)) delete next[key];
@@ -240,7 +255,7 @@ $("add").onclick=()=>{ addExtra().focus(); preview(); };
 $("manage").onclick=$("editAccounts").onclick=()=>{
   const fixed=presets[setup.preset].accounts;
   $("cashLabel").value=accounts[0].label;
-  $("accountFields").innerHTML=`<div class="editorRow small"><span>Account</span><span>Current ($)</span><span>Deposit ($)</span></div>`+
+  $("accountFields").innerHTML=`<div class="editorRow small"><span>Account</span><span>Current (${setup.currency||"USD"})</span><span>Deposit (${setup.currency||"USD"})</span></div>`+
     fixed.slice(1).map((a,i)=>`<div class="editorRow">
       ${i<2 ? `<input id="${a.id}Label" class="name" aria-label="${i===0?"Core":"Bond"} account name" maxlength="36" autocomplete="off">`:
       `<label for="${a.id}">${mark(a.color)}${escapeText(a.label)}</label>`}
@@ -295,13 +310,37 @@ $("file").onchange=async()=>{
 };
 $("printPage").onclick=()=>window.print();
 for (const el of document.querySelectorAll(".close")) el.onclick=()=>el.closest("dialog").close();
-function route() {
-  const market=location.hash==="#market";
-  $("plan").hidden=market; $("market").hidden=!market;
-  $(market?"navMarket":"navPlan").setAttribute("aria-current","page");
-  $(market?"navPlan":"navMarket").removeAttribute("aria-current");
-  if (market) openMarket(current, demo);
+const destinations={
+  plan:"navPlan",holdings:"navHoldings",market:"navMarket",agents:"navAgents",simulate:"navSimulate"
+};
+const mount={
+  holdings:async root=>(await import("./holdings.mjs")).mountHoldings(root),
+  agents:async root=>(await import("./agents.mjs")).mountAgents(root),
+  simulate:async root=>(await import("./simulate.mjs")).mountSimulate(root)
+};
+const loaded=new Set();
+async function route() {
+  const hash=location.hash.slice(1);
+  const active=Object.hasOwn(destinations,hash)?hash:"plan";
+  for (const [id,link] of Object.entries(destinations)) {
+    $(id).hidden=active!==id;
+    if (active===id) $(link).setAttribute("aria-current","page");
+    else $(link).removeAttribute("aria-current");
+  }
   window.scrollTo(0,0);
+  if (active==="market") openMarket(current, demo, setup.currency||"USD");
+  if (!mount[active] || loaded.has(active)) return;
+  loaded.add(active);
+  try { await mount[active]($(active)); }
+  catch {
+    loaded.delete(active);
+    $(active).textContent="Could not load this view. Check the server and reopen the tab.";
+  }
 }
+$("quit").onclick=async()=>{
+  if (!confirm("Quit Grove? Save any plan or portfolio files before closing.")) return;
+  const result=await fetch("/api/quit",{method:"POST",headers:{"X-Grove-Desktop":"quit"}});
+  if(result.ok) document.body.textContent="Grove has stopped. You can close this tab.";
+};
 window.addEventListener("hashchange",route);
 reset(); route();

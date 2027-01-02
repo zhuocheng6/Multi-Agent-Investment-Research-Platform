@@ -237,3 +237,36 @@ dialog::backdrop{background:#102a2666;backdrop-filter:blur(3px)}
   .name{font-size:14px;padding:8px 5px}
   .setupBar select{font-size:12px;padding:8px 4px}
 }
+nav{gap:clamp(15px,2vw,28px);margin-left:26px}
+.baseCurrency select{color:var(--green);font:inherit;padding:6px 9px;border-radius:8px;background:var(--soft);border:1px solid var(--line)}
+.currency:before{content:var(--unit,"$");left:8px;font-size:12px}
+.currency input{padding-left:30px}
+#plan .currency input,#market .currency input,#editor .currency input{padding-left:30px}
+#editor{width:min(660px,96vw)}
+#plan .setupBar h2{font-size:18px}
+#marketGuide,.marketGuide{margin-top:14px}
+#plan .baseCurrency{padding-bottom:12px;border-bottom:1px solid var(--line)}
+#units,.baseCurrency{font-weight:550}
+@media(max-width:960px){
+  nav{margin:0;gap:14px}
+  .brand{font-size:24px}
+  nav a{font-size:13px}
+  .tools{gap:10px}
+  .top nav svg{display:none}
+}
+@media(max-width:810px){
+  .top{flex-wrap:wrap;gap:8px;height:auto;padding-top:12px}
+  nav{height:43px;order:3;width:100%;margin:0;gap:0;justify-content:space-between}
+  nav a{width:auto;padding:4px 3px 0;font-size:13px}
+  .top nav a[aria-current]{color:var(--green)}
+}
+@media(max-width:450px){
+  nav a{font-size:12px;padding-inline:1px;letter-spacing:-.25px}
+  #plan .setupBar h2{font-size:16px}
+  #quit{font-size:12px}
+  .brand{font-size:21px;gap:5px}
+  .tools{gap:8px}
+  .tools svg{width:14px}
+  #editor .currency:before{font-size:10px;left:4px}
+  #editor .currency input{padding-left:22px;font-size:13px}
+}

@@ -1,0 +1,5 @@
+"Positions for fictional account"
+Symbol,Description,Qty (Quantity),Price,Market Value,Security Type
+MOSS,"Fictional, broad stock fund",45,$100.00,"$4,500.00",ETF
+Cash & Cash Investments,--,--,--,"$2,000.00",Cash
+Account Total,,,,"$6,500.00",

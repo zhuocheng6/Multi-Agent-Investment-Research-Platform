@@ -1,0 +1,12 @@
+services:
+  grove:
+    build: .
+    ports:
+      - "127.0.0.1:8891:8891"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

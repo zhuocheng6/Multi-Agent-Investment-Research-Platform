@@ -6,6 +6,9 @@
   <title>Grove · Investment planner</title>
   <link rel="icon" href="/mark.svg">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/holdings.css">
+  <link rel="stylesheet" href="/agents.css">
+  <link rel="stylesheet" href="/simulate.css">
   <script type="module" src="/app.mjs"></script>
 </head>
 <body>
@@ -24,16 +27,23 @@
       <a class="brand" href="#plan"><img src="/mark.svg" alt="" width="36" height="36">Grove</a>
       <nav aria-label="Dashboard">
         <a href="#plan" id="navPlan" aria-current="page"><svg><use href="#pie"/></svg>My plan</a>
-        <a href="#market" id="navMarket"><svg><use href="#chart"/></svg>Market view</a>
+        <a href="#holdings" id="navHoldings">Portfolio</a>
+        <a href="#market" id="navMarket">Markets</a>
+        <a href="#agents" id="navAgents">Research</a>
+        <a href="#simulate" id="navSimulate">Simulate</a>
       </nav>
       <div class="tools">
-        <button id="privacy" class="link muted"><svg><use href="#lock"/></svg>Local files</button>
+        <button id="quit" hidden class="link">Quit Grove</button>
+        <button id="privacy" class="link muted"><svg><use href="#lock"/></svg>Plan files</button>
         <button id="printPage" class="icon" aria-label="Print this view" title="Print this view"><svg><use href="#print"/></svg></button>
       </div>
     </div>
   </header>
   <main class="wrap">
     <noscript>This dashboard requires JavaScript for local calculations.</noscript>
+    <section id="holdings" hidden></section>
+    <section id="agents" hidden></section>
+    <section id="simulate" hidden></section>
     <section id="plan">
       <div class="intro">
         <div><h1>Allocation planner</h1><p>Set aside what you need, then decide where the rest goes.</p></div>
@@ -49,6 +59,7 @@
                 <option value="wealthfront">Wealthfront</option>
               </select>
             </div>
+            <label class="field baseCurrency">Plan currency<select id="currency" aria-label="Plan currency"></select></label>
             <div id="cashInputs"></div>
             <details id="extras"><summary>Other savings &amp; debt</summary><div id="extraInputs"></div></details>
           </div>
@@ -84,7 +95,7 @@
             </div>
           </section>
           <section class="panel">
-            <div class="row"><h2>Money movements</h2><span class="muted small">USD</span></div>
+            <div class="row"><h2>Money movements</h2><span class="muted small" id="units">USD</span></div>
             <div id="moves"></div>
             <a class="primary full" href="#market">Explore this plan in the market <svg><use href="#arrow"/></svg></a>
           </section>
@@ -105,7 +116,7 @@
       <div class="layout markets">
         <div class="column">
           <section class="panel">
-            <div class="row"><h2>Growth of $100</h2><div class="toggle" id="periods" role="group" aria-label="History length"></div></div>
+            <div class="row"><h2 id="growthTitle">Growth of $100</h2><div class="toggle" id="periods" role="group" aria-label="History length"></div></div>
             <div id="dates" class="small"></div>
             <div id="plot"></div>
             <div id="legend"></div>
@@ -115,9 +126,13 @@
             <h2>Risk &amp; return</h2>
             <div class="scroll"><table id="returns"></table></div>
             <form id="compare" autocomplete="off">
-              <input id="ticker" aria-label="US ticker" placeholder="US ticker, e.g. AAPL" maxlength="6" required>
+              <input id="ticker" aria-label="Ticker" placeholder="e.g. AAPL or SAP.DE" maxlength="16" required>
               <button class="border">Compare</button><button type="button" class="link" id="clearTicker" hidden>Remove</button>
             </form>
+            <details class="marketGuide"><summary>International exchanges &amp; FX</summary>
+              <p class="small">Try SHOP.TO, VOD.L, SAP.DE, AIR.PA, 7203.T, BHP.AX, 0700.HK or INFY.NS. Prices and returns use the plan currency shown above. Change it in My plan under Any provider. Local close dates can differ across exchanges. Unmatched periods stay out of the chart.</p>
+              <p class="small">Conversion uses dated quotes through USD. The latest available FX close on or before each price date may be up to four days old. Intraday timing and trading costs are excluded.</p>
+            </details>
             <div id="tickerInfo" class="small" role="status"></div>
           </section>
           <section class="panel"><h2>What changed?</h2><div id="marketRead"></div></section>
@@ -142,13 +157,13 @@
         </aside>
       </div>
       <details class="notes"><summary>Market data, assumptions &amp; sources</summary>
-        <p>Daily US closes from Yahoo Finance via yfinance. Today’s prices are excluded before 4:30 pm Eastern. Cached for 15 minutes. A warning marks prices more than four calendar days old. Quotes can be delayed, revised or incomplete.</p>
+        <p>Daily closes from Yahoo Finance via yfinance. Today’s US prices are excluded before 4:30 pm Eastern. Other exchanges and FX use prior local dates. Cached for 15 minutes. A warning marks prices more than four calendar days old. Quotes can be delayed, revised or incomplete.</p>
         <p>Growth and cumulative returns use the provider’s adjusted close, starting on the last trading day on or before the calendar anniversary. Volatility is the sample standard deviation of daily returns × √252. Drawdown is the worst fall from a prior peak in the displayed period. Figures omit your taxes, trading costs and advisory fees.</p>
         <p>VTI represents US stocks, VXUS international stocks, BND US investment-grade bonds and SGOV short Treasury bills. SGOV is an ETF with price risk. Its return is different from a bank APY. These funds illustrate broad markets. Your actual holdings can perform differently.</p>
         <p><a href="https://investor.vanguard.com/investment-products/list/all" target="_blank" rel="noreferrer">Vanguard funds</a> · <a href="https://www.ishares.com/us/products/314116/sgov" target="_blank" rel="noreferrer">iShares SGOV</a> · <a href="https://www.finra.org/investors/insights/dollar-cost-averaging" target="_blank" rel="noreferrer">FINRA on investing over time</a> · <a href="https://www.investor.gov/introduction-investing/getting-started/asset-allocation" target="_blank" rel="noreferrer">Investor.gov on diversification</a></p>
       </details>
     </section>
-    <footer>Independent planning tool for personal use. US dollars only. No brokerage affiliation, account access or trading. Historical performance cannot predict future results.</footer>
+    <footer>Independent planning tool for personal use. No brokerage affiliation, account access or trading. Historical performance cannot predict future results.</footer>
   </main>
   <dialog id="editor">
     <div class="row"><h2>Balances &amp; deposits</h2><button class="icon close" aria-label="Cancel changes">×</button></div>
@@ -183,7 +198,8 @@
       <input type="file" id="file" accept="application/json,.json" hidden>
     </div>
     <p id="fileStatus" class="small" role="status"></p>
-    <p>Opening Market view sends only market symbols through the local server to Yahoo Finance. No logins or bank connections are used.</p>
+    <p>Live requests send tickers and exchange-rate symbols through the local server to Yahoo Finance. If configured, local Ollama receives research findings to select highlights. No brokerage login is used.</p>
+    <p>Save holdings and paper trades separately under Portfolio. These files are also unencrypted. Simulations last until you reload.</p>
   </dialog>
 </body>
 </html>

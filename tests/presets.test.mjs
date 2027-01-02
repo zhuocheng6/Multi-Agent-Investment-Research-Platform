@@ -141,3 +141,19 @@ test("malformed files and mismatched account fields fail validation", () => {
   assert.throws(() => writePlanFile(fields, defaultSetup, false));
   assert.throws(() => writePlanFile(fields, custom, "false"));
 });
+
+test("plan files preserve the currency and restrict US templates to USD", () => {
+  for (const currency of ["USD","EUR","GBP","CAD","AUD","JPY","HKD","INR"]) {
+    const setup={...custom,currency};
+    const fields={...blankFor(setup),cash:"101.01"};
+    const saved=readPlanFile(writePlanFile(fields,setup,false));
+    assert.deepEqual(saved,{setup,fields,example:false});
+    assert.equal(plan(saved.fields,saved.setup).total,10101);
+  }
+  for (const currency of [null,1,"","XYZ","usd",["EUR"]]) {
+    assert.throws(()=>accountsFor({...custom,currency}));
+  }
+  for (const preset of ["wealthfront","retirement"]) {
+    assert.throws(()=>accountsFor({...defaultSetup,preset,currency:"EUR"}));
+  }
+});

@@ -4,7 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grove-planner"
-version = "0.1.0"
+version = "1.0.0"
+license = "MIT"
+license-files = ["LICENSE"]
 description = "Local investment planning dashboard with historical market comparisons"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -29,6 +31,12 @@ dependencies = { file = ["requirements.txt"] }
 [tool.setuptools.package-data]
 grove_planner = [
     "web/index.html",
+    "web/agents.mjs",
+    "web/agents.css",
+    "web/holdings.mjs",
+    "web/holdings.css",
+    "web/simulate.mjs",
+    "web/simulate.css",
     "web/style.css",
     "web/mark.svg",
     "web/app.mjs",

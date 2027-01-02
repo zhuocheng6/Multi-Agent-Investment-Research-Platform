@@ -3,7 +3,8 @@ import {cents, exposure, installments, replay} from "./plan.mjs";
 
 const $ = id=>document.getElementById(id);
 const pct = n=>n==null ? "—" : (n*100).toFixed(2)+"%";
-const usd = n=>(n/100).toLocaleString("en-US",{style:"currency",currency:"USD",minimumFractionDigits:n%100?2:0});
+let displayCurrency="USD", generation=0;
+const amountText = n=>(n/100).toLocaleString("en-US",{style:"currency",currency:displayCurrency,maximumFractionDigits:2,minimumFractionDigits:n%100?2:0});
 const date = s=>new Date(s+"T00:00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
 const assets = {
   VTI:["US stocks","#116653"], VXUS:["International stocks","#9674c9"],
@@ -35,7 +36,7 @@ buttons("periods",["1M","3M","1Y","3Y"].map(k=>[k,k]),period,k=>{period=k; draw(
 
 $("modelSource").innerHTML=`
   <div id="sourceChoice" class="toggle" role="group" aria-label="Deposit source"></div>
-  <label id="amountField" class="field" for="customAmount" hidden>Amount (USD)
+  <label id="amountField" class="field" for="customAmount" hidden><span id="currencyLabel">Amount (USD)</span>
     <span class="currency"><input id="customAmount" inputmode="decimal" autocomplete="off"
       maxlength="16" placeholder="0" aria-describedby="modelHelp"></span>
   </label>`;
@@ -102,10 +103,10 @@ function scenario() {
   $("modelHelp").textContent=hypothetical
     ? "This hypothetical amount is separate from your plan. The remainder after stocks goes to bonds."
     : valid ? "Only new deposits to "+accountLabel("managed")+" and "+accountLabel("bonds")+" are modeled. The second account is treated as all bonds."
-    : "Use Custom amount to explore any USD deposit independently of the plan.";
+    : "Use Custom amount to explore any deposit independently of the plan.";
   if (!valid) {
-    $("budget").textContent=hypothetical ? "Enter a positive USD amount with up to two decimal places."
-      : p?.gap ? "Your cash target is short by "+usd(p.gap)+"."
+    $("budget").textContent=hypothetical ? "Enter a positive amount with up to two decimal places."
+      : p?.gap ? "Your cash target is short by "+amountText(p.gap)+"."
       : "Set a positive core or bond deposit in your plan to model it here.";
     $("historyResult").replaceChildren(); $("schedule").replaceChildren();
     return;
@@ -121,11 +122,11 @@ function scenario() {
   const allocation=exposure(p,...keys.map(id=>Number($(id).value)));
   const replayed=replay(allocation,Object.fromEntries(data),period);
   const source=hypothetical?"Hypothetical amount":example?"Example amount":"Planned amount";
-  $("budget").innerHTML=`<strong class="amount">${usd(p.flexible)}</strong><span class="small">${source} · adjustable assumptions</span>`;
-  const breakdown=Object.entries(allocation).map(([s,amount])=>`<div class="mini"><span>${asset(s)[0]} · ${s}</span><b>${usd(amount)}</b></div>`).join("");
+  $("budget").innerHTML=`<strong class="amount">${amountText(p.flexible)}</strong><span class="small">${source} · adjustable assumptions</span>`;
+  const breakdown=Object.entries(allocation).map(([s,amount])=>`<div class="mini"><span>${asset(s)[0]} · ${s}</span><b>${amountText(amount)}</b></div>`).join("");
   $("historyResult").innerHTML=breakdown+(replayed?
     `<div class="result"><b>Historical replay · ${period}</b>
-      <p>Invested at the start, this mix would have ${replayed.change<0?"lost":"gained"} <b>${usd(Math.abs(replayed.change))}</b> by ${date(replayed.end)}. Its worst decline from a peak was <b>${pct(Math.abs(replayed.drawdown))}</b>.</p>
+      <p>Invested at the start, this mix would have ${replayed.change<0?"lost":"gained"} <b>${amountText(Math.abs(replayed.change))}</b> by ${date(replayed.end)}. Its worst decline from a peak was <b>${pct(Math.abs(replayed.drawdown))}</b>.</p>
       <small>Buy and hold from ${date(replayed.start)}. No rebalancing. This illustration simplifies all holdings to three ETFs.</small></div>`
     : '<p class="small">Replay needs complete, matching, recent history for the selected mix.</p>');
   const schedule=hypothetical ? [["Hypothetical deposit",p.flexible]] :
@@ -133,8 +134,8 @@ function scenario() {
   $("schedule").replaceChildren(...schedule.map(([label,amount])=>{
     const parts=installments(amount,pace);
     const extra=parts.filter(value=>value>parts.at(-1)).length;
-    const summary=extra ? extra+" × "+usd(parts[0])+", then "+(pace-extra)+" × "+usd(parts.at(-1)) :
-      (pace>1?pace+" × ":"")+usd(parts[0]);
+    const summary=extra ? extra+" × "+amountText(parts[0])+", then "+(pace-extra)+" × "+amountText(parts.at(-1)) :
+      (pace>1?pace+" × ":"")+amountText(parts[0]);
     const row=document.createElement("p"), value=document.createElement("b");
     value.textContent=summary;
     row.append(label,document.createElement("br"),value);
@@ -159,9 +160,10 @@ function draw() {
   const base=part(ready[0]);
   const aligned=ready.filter(s=>part(s).start===base.start && part(s).end===base.end);
   const lines=aligned.filter(s=>!hidden.has(s)).map(symbol=>({symbol,color:asset(symbol)[1],series:part(symbol).series}));
-  renderChart($("plot"),lines);
+  $("growthTitle").textContent="Growth of 100 "+displayCurrency;
+  renderChart($("plot"),lines,displayCurrency);
   if (!lines.length) $("plot").textContent=pending.size?"Loading daily prices…":aligned.length?"Select a series below.":"No comparable history available.";
-  $("dates").textContent=base ? date(base.start)+" – "+date(base.end)+" · Adjusted closes, USD" : "Waiting for matching dates";
+  $("dates").textContent=base ? date(base.start)+" – "+date(base.end)+" · Adjusted closes, "+displayCurrency : "Waiting for matching dates";
   $("legend").replaceChildren();
   for (const s of aligned) {
     const el=document.createElement("button");
@@ -172,7 +174,7 @@ function draw() {
   }
   const alerts=displayed().flatMap(s=>{
     if (problems.has(s)) return [s+" · "+problems.get(s)];
-    const list=(data.get(s)?.warnings||[]).map(msg=>s+" · "+msg);
+    const list=(data.get(s)?.warnings||[]).filter(msg=>!msg.startsWith("Insufficient") || !part(s)).map(msg=>s+" · "+msg);
     if(ready.includes(s)&&!aligned.includes(s)) list.push(s+" omitted from chart due to different dates.");
     return list;
   });
@@ -186,13 +188,16 @@ function draw() {
       const info=data.get(s), p=part(s);
       return `<tr><td><a href="https://finance.yahoo.com/quote/${s}/history/" target="_blank" rel="noreferrer">${s} ↗</a>
         <small>${asset(s)[0]}</small></td>
-        <td>${info?"$"+info.close.toFixed(2):"—"}<small>${info?(info.stale?"Stale · ":"")+info.as_of:""}</small></td>
+        <td>${info?amountText(Math.round(info.close*100)):"—"}<small>${info?(info.stale?"Stale · ":"")+info.as_of:""}</small></td>
         <td class="${p?(p.return>0?"positive":p.return<0?"negative":""):""}">${pct(p?.return)}</td>
         <td>${pct(p?.volatility)}</td><td>${pct(p?.max_drawdown)}</td></tr>`;
     }).join("")}</tbody>`;
   $("clearTicker").hidden=!compare;
   const c=data.get(compare);
-  if (compare) $("tickerInfo").textContent=c ? c.name+" · "+(part(compare)?.excess_return==null?"No matched VTI comparison.":
+  const fxNote=c?.fx_dates && Object.keys(c.fx_dates).length ?
+    " · Local close "+c.native_close.toFixed(2)+" "+c.native_currency+" · FX "+
+    Object.entries(c.fx_dates).map(([s,d])=>s+" "+d).join(", ") : "";
+  if (compare) $("tickerInfo").textContent=c ? c.name+fxNote+" · "+(part(compare)?.excess_return==null?"No matched VTI comparison.":
     "Return minus VTI over "+period+" was "+(part(compare).excess_return*100).toFixed(2)+" percentage points.") :
     problems.get(compare)||"Checking ticker…";
   readout(); scenario();
@@ -200,14 +205,16 @@ function draw() {
 
 async function load(symbol,refresh=false) {
   if (pending.has(symbol)) return;
+  const requestGeneration=generation;
   pending.add(symbol); problems.delete(symbol); data.delete(symbol);
   try {
-    const res=await fetch("/api/market?symbol="+encodeURIComponent(symbol)+(refresh?"&refresh=1":""),{signal:AbortSignal.timeout(35000)});
+    const res=await fetch("/api/market?symbol="+encodeURIComponent(symbol)+"&currency="+displayCurrency+(refresh?"&refresh=1":""),{signal:AbortSignal.timeout(35000)});
     const body=await res.json();
-    if (!res.ok || body.symbol!==symbol) problems.set(symbol,body.error||"Price data unavailable.");
+    if (requestGeneration!==generation) return;
+    if (!res.ok || body.symbol!==symbol || body.currency!==displayCurrency) problems.set(symbol,body.error||"Price data unavailable.");
     else data.set(symbol,body);
-  } catch { problems.set(symbol,"Unable to reach the market feed. Try refreshing."); }
-  finally { pending.delete(symbol); draw(); }
+  } catch { if (generation===requestGeneration) problems.set(symbol,"Unable to reach the market feed. Try refreshing."); }
+  finally { if (generation===requestGeneration) { pending.delete(symbol); draw(); } }
 }
 async function refreshAll(refresh) {
   last=Date.now();
@@ -218,8 +225,8 @@ $("reload").onclick=()=>refreshAll(true);
 $("compare").onsubmit=e=>{
   e.preventDefault();
   const symbol=$("ticker").value.trim().toUpperCase();
-  if (!/^([A-Z]{1,5}|[A-Z]{1,3}-[A-Z])$/.test(symbol) || symbols.includes(symbol)) {
-    $("tickerInfo").textContent=symbols.includes(symbol)?"Already included above.":"Enter a US ticker such as BRK-B.";
+  if (!/^([A-Z]{1,5}|[A-Z]{1,3}-[A-Z]|[A-Z0-9][A-Z0-9-]{0,11}\.(TO|L|DE|PA|AX|T|HK|NS))$/.test(symbol) || symbols.includes(symbol)) {
+    $("tickerInfo").textContent=symbols.includes(symbol)?"Already included above.":"Try BRK-B or an international listing such as SAP.DE.";
     return;
   }
   if(compare) { data.delete(compare); hidden.delete(compare); problems.delete(compare); }
@@ -230,7 +237,12 @@ $("clearTicker").onclick=()=>{
   data.delete(compare); hidden.delete(compare); problems.delete(compare);
   compare=""; $("ticker").value=""; $("tickerInfo").textContent=""; draw();
 };
-export function openMarket(p,demo) {
+export function openMarket(p,demo,currency="USD") {
+  if (displayCurrency!==currency) {
+    displayCurrency=currency; generation++; last=0;
+    data.clear(); pending.clear(); problems.clear();
+    $("currencyLabel").textContent="Amount ("+currency+")";
+  }
   if (current!==p || example!==demo || !$("sourceChoice").children.length) resetMarketScenario();
   current=p; example=demo;
   if(Date.now()-last>900000) refreshAll(false);

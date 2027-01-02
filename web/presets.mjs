@@ -34,6 +34,7 @@ export const presets = {
   },
 };
 
+export const currencies=["USD","EUR","GBP","CAD","AUD","JPY","HKD","INR"];
 export const defaultSetup = {preset:"general", labels:{}, extra:[]};
 export const legacySetup = {preset:"wealthfront", labels:{}, extra:[]};
 export const maxExtras = 20;
@@ -47,6 +48,9 @@ export function accountsFor(setup=defaultSetup) {
       Object.keys(setup.labels).some(id=>!general.some(a=>a.id===id)) ||
       !Array.isArray(setup.extra) || setup.extra.length>maxExtras)
     throw new Error("Invalid account setup.");
+  if (setup.currency!==undefined && (!currencies.includes(setup.currency) ||
+      (setup.preset!=="general" && setup.currency!=="USD")))
+    throw new Error("Unsupported currency for this template.");
   const list=presets[setup.preset].accounts.map(a=>({
     ...a, label:Object.hasOwn(setup.labels,a.id)?setup.labels[a.id]:a.label
   }));

@@ -143,6 +143,6 @@ def analyze_prices(rows: list[dict], benchmark: list[dict] | None = None) -> dic
         "rsi14": rsi,
         "periods": {
             label: _period(prices, reference, months)
-            for label, months in (("1M", 1), ("3M", 3), ("1Y", 12), ("3Y", 36))
+            for label, months in (("1M", 1), ("3M", 3), ("1Y", 12), ("3Y", 36), ("5Y", 60), ("10Y", 120))
         },
     }

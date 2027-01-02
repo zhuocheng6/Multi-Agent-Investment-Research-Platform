@@ -5,7 +5,7 @@ export const limits = {months:[1,24], investPct:[0,100], managedPct:[0,100]};
 
 export function cents(value) {
   const s = String(value).trim();
-  if (!/^\d{1,9}(?:\.\d{0,2})?$/.test(s)) throw new Error("Use a positive dollar amount or zero, with up to two decimals and nine whole digits.");
+  if (!/^\d{1,9}(?:\.\d{0,2})?$/.test(s)) throw new Error("Use a positive amount or zero, with up to two decimals and nine whole digits.");
   const [whole, fraction=""] = s.split(".");
   return Number(whole)*100 + Number(fraction.padEnd(2,"0"));
 }
@@ -54,7 +54,7 @@ export function plan(fields, setup=defaultSetup) {
       warnings.push("Verify "+r.label+" eligibility, tax year and contribution limits before funding.");
     if (r.id==="custodial") warnings.push("Custodial funds belong to the child. The account total includes them for tracking only.");
   }
-  return {emergency, offset, reserve, available, gap, surplus, budget, earmarked, flexible,
+  return {currency:setup.currency||"USD", emergency, offset, reserve, available, gap, surplus, budget, earmarked, flexible,
     spending, total, rows, deposits, warnings, errors, v};
 }
 
@@ -140,7 +140,7 @@ export function readPlanFile(text) {
     throw new Error("Invalid plan file.");
   const supportedKeys=data.version===1 ? ["version","example","fields"] : ["version","example","fields","setup"];
   if (Object.keys(data).some(key=>!supportedKeys.includes(key)) ||
-      Object.keys(setup).some(key=>!["preset","labels","extra"].includes(key)))
+      Object.keys(setup).some(key=>!["preset","labels","extra","currency"].includes(key)))
     throw new Error("Unexpected plan settings.");
   const keys=Object.keys(blankFor(setup));
   if (Object.keys(fields).length!==keys.length ||
@@ -148,7 +148,8 @@ export function readPlanFile(text) {
     throw new Error("The saved fields do not match the account setup.");
   plan(fields,setup);
   return {example:data.example,fields,setup:{
-    preset:setup.preset, labels:{...setup.labels}, extra:[...setup.extra]
+    preset:setup.preset, labels:{...setup.labels}, extra:[...setup.extra],
+    ...(setup.currency ? {currency:setup.currency} : {})
   }};
 }
 

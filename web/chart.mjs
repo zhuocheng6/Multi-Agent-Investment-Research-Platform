@@ -1,5 +1,5 @@
 const observers = new WeakMap()
-const usd = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"})
+
 const day = new Intl.DateTimeFormat("en-US", {dateStyle: "medium", timeZone: "UTC"})
 
 function svg(parent, tag, attrs = {}, text = "") {
@@ -24,7 +24,8 @@ function scale(values) {
 }
 
 /** Render adjusted growth of $100. Dates are ISO session dates, never local times. */
-export function renderChart(container, lines) {
+export function renderChart(container, lines, currency="USD") {
+  const usd = new Intl.NumberFormat("en-US", {style:"currency", currency, maximumFractionDigits:2})
   observers.get(container)?.disconnect()
   container.replaceChildren()
   if (!lines.length) return
@@ -41,7 +42,7 @@ export function renderChart(container, lines) {
   frame.style.cssText = "position:relative;height:280px;touch-action:pan-y;cursor:crosshair;outline-offset:3px"
   frame.tabIndex = 0
   frame.setAttribute("role", "slider")
-  frame.setAttribute("aria-label", "Growth of $100. Use arrow keys to inspect trading days.")
+  frame.setAttribute("aria-label", "Growth of 100 "+currency+". Use arrow keys to inspect trading days.")
   frame.setAttribute("aria-valuemin", "0")
   frame.setAttribute("aria-valuemax", dates.length - 1)
   container.append(frame)
@@ -106,7 +107,7 @@ export function renderChart(container, lines) {
       svg(plot, "line", {x1: left, x2: right, y1: y(v), y2: y(v),
         stroke: base ? "#94a5a0" : "#dee6e2", "stroke-dasharray": base ? "6 4" : "2 4"})
       svg(plot, "text", {x: left - 10, y: y(v) + 4, fill: "#607470", "text-anchor": "end"},
-        "$" + Number(v.toFixed(3)))
+        String(Number(v.toFixed(3))))
     }
     const intervals = Math.max(1, Math.min(7, Math.floor((right - left) / 78), dates.length - 1))
     for (let tick = 0; tick <= intervals; tick++) {
