@@ -1,0 +1,68 @@
+#simulate .sim-source{padding:18px 24px;margin-bottom:20px}
+#simulate .sim-symbols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto auto;gap:14px;align-items:end}
+#simulate label{font-size:14px;font-weight:500}
+#simulate input,#simulate select{
+  font:inherit;min-width:0;color:var(--ink);padding:9px 10px;border-radius:9px;
+  border:1px solid #dbe2dc;background:#fcfdfb;min-height:41px
+}
+#simulate .sim-symbols input,#simulate .sim-symbols select{display:block;width:100%;margin-top:4px}
+#simulate .sim-symbols input{text-transform:uppercase}
+#simulate .sim-source p{margin-top:10px}
+#simulate .sim-source button{min-height:41px;padding-block:9px}
+#simulate fieldset{border:0;margin:0;padding:0;min-width:0}
+#simulate fieldset label{display:flex;justify-content:space-between;align-items:center;margin-top:13px;gap:8px}
+#simulate fieldset small{margin-top:8px}
+#simulate fieldset input,#simulate fieldset select{width:43%;flex-shrink:0;text-align:right}
+#simulate input[type=date]{width:55%}
+#simulate input:invalid{border-color:#b2563f}
+#simulate .sim-history .toggle{width:100%}
+#simulate .sim-history .toggle button{flex:1;padding-inline:5px}
+#simulate .sim-history .toggle button:disabled{cursor:default}
+#simulate .sim-rules,#simulate .sim-timing{border-top:1px solid var(--line);margin-top:18px;padding-top:4px}
+#simulate .sim-output{min-width:0}
+#simulate .sim-output p.small{margin-top:10px}
+#simulate .sim-plot{height:226px;margin:29px 9px 0 46px;position:relative;touch-action:pan-y;cursor:crosshair}
+#simulate .sim-plot svg{width:100%;height:100%;display:block;overflow:visible}
+#simulate .sim-tick{position:absolute;right:calc(100% + 9px);transform:translateY(50%);font-size:11px}
+#simulate .sim-axis{padding-top:12px;font-size:13px;color:var(--green)}
+#simulate .sim-cross{position:absolute;inset-block:0;width:1px;background:#60817580;pointer-events:none}
+#simulate .sim-legend,#simulate .sim-summary{display:flex;gap:12px;flex-wrap:wrap;margin:13px 0 18px}
+#simulate .sim-legend>div,#simulate .sim-summary>div{flex:1 1 112px;min-width:0;overflow-wrap:anywhere}
+#simulate .sim-legend .dot{margin-right:6px;width:9px;height:9px}
+#simulate .sim-legend b{font-weight:550}
+#simulate .sim-summary{background:var(--soft);border-radius:12px;padding:15px 17px;margin-top:18px}
+#simulate .sim-summary strong{font-size:clamp(18px,2vw,24px);letter-spacing:-.6px;color:var(--green)}
+#simulate .sim-output th,#simulate .sim-output td{padding-inline:6px;font-size:13px}
+#simulate .sim-output th{font-size:12px}
+#simulate .sim-output td:first-child{font-weight:550}
+#simulate .sim-output .warn{overflow-wrap:anywhere}
+@media(max-width:1010px){
+  #simulate .intro{flex-wrap:wrap}
+  #simulate .sim-symbols{gap:9px}
+  #simulate .sim-legend>div{flex-basis:40%}
+}
+@media(max-width:910px){
+  #simulate .sim-source{padding:18px;margin-bottom:15px}
+  #simulate .sim-symbols{grid-template-columns:1fr 1fr}
+  #simulate .sim-history,#simulate .sim-retire,#simulate .sim-rules,#simulate .sim-timing{
+    display:grid;grid-template-columns:1fr 1fr;column-gap:18px;align-items:center
+  }
+  #simulate fieldset label{min-width:0}
+  #simulate fieldset h2,#simulate fieldset small,#simulate fieldset p,#simulate fieldset .toggle,
+  #simulate .sim-rules,#simulate .sim-timing{grid-column:1/-1}
+}
+@media(max-width:720px){
+  #simulate .sim-history,#simulate .sim-retire,#simulate .sim-rules,#simulate .sim-timing{display:block}
+  #simulate .sim-source{padding:14px}
+  #simulate .sim-symbols{gap:8px}
+  #simulate .sim-symbols label{font-size:12px}
+  #simulate input,#simulate select{font-size:16px;padding-inline:7px}
+  #simulate .sim-source button{padding-inline:8px;font-size:13px}
+  #simulate .intro .toggle{width:100%}
+  #simulate .intro .toggle button{flex:auto;padding:6px 4px;white-space:normal}
+  #simulate .sim-plot{height:185px}
+  #simulate .sim-legend>div{flex-basis:40%}
+  #simulate .sim-summary>div:last-child{flex-basis:100%}
+  #simulate .sim-summary{padding:13px}
+  #simulate .sim-output td{font-size:12px}
+}

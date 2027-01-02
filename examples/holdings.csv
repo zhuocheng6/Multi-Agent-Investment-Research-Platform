@@ -1,0 +1,6 @@
+Account,Symbol,Asset Class,Market Value,Currency,USD Rate
+Main,FERN,Stocks,7000,USD,1
+Main,MOSS,Stocks,4500,USD,1
+Retirement,FERN,Stocks,3500,USD,1
+Retirement,RILL,Bonds,8000,USD,1
+Savings,CASH,Cash,2000,USD,1

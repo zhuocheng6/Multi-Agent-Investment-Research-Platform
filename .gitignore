@@ -1,0 +1,16 @@
+.DS_Store
+.venv/
+.cache/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.env*
+*.csv
+*.log
+*.local.json
+build/
+dist/
+*.egg-info/
+!examples/*.csv
+*.spec
+release-files/

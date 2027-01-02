@@ -1,0 +1,45 @@
+#holdings .h-grid{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:22px}
+#holdings .panel,#holdings .h-grid{min-width:0}
+#holdings .row{flex-wrap:wrap}
+#holdings .h-block p,#holdings form,#holdings .h-status:not(:empty),#holdings #h-rebalance{margin-top:12px}
+#holdings .h-status:empty{display:none}
+#holdings h2,#holdings h3{overflow-wrap:anywhere}
+#holdings h3{font-size:16px;margin:20px 0 8px}
+#holdings .h-controls,#holdings .h-targets{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:end;margin-top:16px}
+#holdings .h-controls button.link{min-height:40px}
+#holdings .h-controls label,#holdings .h-targets label{display:grid;gap:5px;font-size:13px;font-weight:500;min-width:0;flex:1 1 120px;max-width:220px}
+#holdings .h-targets label{flex-basis:72px}
+#holdings input:not([type=checkbox]),#holdings select{border:1px solid #dbe2dc;background:#fcfdfb;min-width:0;width:100%;font:inherit;font-size:15px;color:inherit;border-radius:9px;padding:9px 10px}
+#holdings .h-check{display:flex!important;align-items:center;gap:6px;min-height:40px;font-size:14px}
+#holdings input[type=checkbox]{width:16px;height:16px;accent-color:var(--green)}
+#holdings .h-metrics{display:grid;grid-template-columns:repeat(4,1fr);background:var(--soft);padding:19px 22px;gap:16px;border-radius:14px;margin-top:18px}
+#holdings .h-metrics span{font-size:13px;color:var(--muted)}
+#holdings .h-metrics strong{display:block;color:var(--green);font-size:clamp(18px,2.1vw,25px);font-weight:550;letter-spacing:-.6px;overflow-wrap:anywhere}
+#holdings .h-share{display:grid;grid-template-columns:48px minmax(20px,1fr) 56px minmax(80px,auto);align-items:center;gap:10px;text-align:right;font-size:13px;margin-top:14px}
+#holdings .h-share span:first-child{text-align:left}
+#holdings .h-bar{display:block;border-radius:6px;height:7px;background:var(--soft);overflow:hidden}
+#holdings .h-bar i{display:block;height:100%;background:var(--green);border-radius:6px}
+#holdings td .h-bar{margin-top:5px;height:4px}
+#holdings td button+button{margin-left:10px}
+#holdings .scroll{max-height:420px;overflow:auto}
+#holdings th{position:sticky;top:0;background:#fff}
+#holdings #h-rebalance,#holdings #h-concentration{font-size:14px}
+#holdings #h-rows td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:105px}
+#holdings button:disabled{cursor:default}
+@media(max-width:970px){
+  #holdings .h-grid{grid-template-columns:minmax(0,1fr);gap:15px}
+  #holdings .h-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  #holdings .h-metrics{padding:14px;gap:12px}
+  #holdings .h-share{font-size:12px;gap:5px;grid-template-columns:44px minmax(10px,1fr) 47px minmax(72px,auto)}
+  #holdings .h-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #holdings .h-controls{gap:8px}
+  #holdings .border{padding-inline:12px}
+  #holdings input:not([type=checkbox]),#holdings select{font-size:16px}
+}
+@media print{
+  #holdings form,#holdings .h-controls,#holdings details{display:none}
+  #holdings .h-grid{display:block}
+  #holdings .scroll{max-height:none}
+}
